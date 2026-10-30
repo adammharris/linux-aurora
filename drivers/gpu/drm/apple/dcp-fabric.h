@@ -83,6 +83,7 @@ int dcp_typec_follow_crtc(struct drm_crtc *crtc, struct drm_atomic_commit *state
 			  bool *locked);
 void dcp_typec_follow_done(bool locked);
 bool dcp_is_typec_only(struct platform_device *pdev);
+bool dcp_typec_bind_last(struct platform_device *pdev);
 void dcp_link(struct platform_device *pdev, struct apple_crtc *apple,
 	      struct apple_connector *connector);
 void dcp_unlink(struct drm_device *drm);
