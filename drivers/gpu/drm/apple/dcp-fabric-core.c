@@ -124,20 +124,29 @@ bool dcp_fabric_available(const struct dcp_fabric_pipeline *pipeline,
 }
 EXPORT_SYMBOL_GPL(dcp_fabric_available);
 
+/*
+ * Without dual-stream docks a hybrid comes last, kept for an HDMI display
+ * arriving later.  Not where routes follow their CRTC: a compositor pairs a
+ * new display with the lowest free CRTC, and its route would only follow it
+ * there.  Where a hybrid is held back, its CRTC is numbered after the Type-C
+ * only pipelines' (apple_drv binds it last), so that the lowest free CRTC is
+ * still the pipeline a route is given: a compositor that keeps a connector's
+ * possible_crtcs from before the route narrowed them picks it all the same.
+ */
+bool dcp_fabric_holds_fixed(const struct dcp_fabric_pipeline *pipeline,
+			    const struct dcp_fabric_policy *policy)
+{
+	return !policy->dual_stream && !policy->follow && pipeline->has_fixed;
+}
+EXPORT_SYMBOL_GPL(dcp_fabric_holds_fixed);
+
 unsigned int dcp_fabric_score(const struct dcp_fabric_pipeline *pipeline,
 			      const struct dcp_fabric_policy *policy)
 {
 	if (!pipeline->bound)
 		return UINT_MAX - 1;
-	/*
-	 * Without dual-stream docks a hybrid comes last, kept for an HDMI
-	 * display arriving later.  Not where routes follow their CRTC: a
-	 * compositor pairs a new display with the lowest free CRTC, and its
-	 * route would only follow it there.
-	 */
 	return pipeline->crtc_index +
-	       (!policy->dual_stream && !policy->follow && pipeline->has_fixed ?
-		100 : 0);
+	       (dcp_fabric_holds_fixed(pipeline, policy) ? 100 : 0);
 }
 EXPORT_SYMBOL_GPL(dcp_fabric_score);
 
