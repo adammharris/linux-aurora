@@ -252,6 +252,26 @@ bool dcp_is_typec_only(struct platform_device *pdev)
 	return !dcp->fixed_phy;
 }
 
+/*
+ * Is @pdev a hybrid that Type-C displays are only given once the Type-C-only
+ * pipelines are taken?  Its CRTC is then created after theirs, so that the
+ * lowest free CRTC, which a compositor gives a new display, is the pipeline
+ * its route is given (see dcp_fabric_holds_fixed()).
+ */
+bool dcp_typec_bind_last(struct platform_device *pdev)
+{
+	struct apple_dcp *dcp = platform_get_drvdata(pdev);
+	struct dcp_fabric_pipeline pipeline = {};
+	struct dcp_fabric_policy policy = {};
+
+	if (!dcp || !dcp->nr_typec_routes)
+		return false;
+	pipeline.has_fixed = !!dcp->fixed_phy;
+	policy.dual_stream = dcp_typec_ordered_dual_stream();
+	policy.follow = dcp_typec_follows_crtc(dcp);
+	return dcp_fabric_holds_fixed(&pipeline, &policy);
+}
+
 static int dcp_route_clock_rate(struct apple_dcp_typec_route *route,
 				struct phy *phy, unsigned int dpin, u8 rate)
 {

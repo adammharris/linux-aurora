@@ -164,6 +164,8 @@ bool dcp_fabric_presence_recheck(struct dcp_fabric_presence *presence,
 				 unsigned long now, unsigned long window);
 bool dcp_fabric_presence_expire(struct dcp_fabric_presence *presence,
 				u64 generation, bool high, unsigned long now);
+bool dcp_fabric_holds_fixed(const struct dcp_fabric_pipeline *pipeline,
+			    const struct dcp_fabric_policy *policy);
 unsigned int dcp_fabric_score(const struct dcp_fabric_pipeline *pipeline,
 			      const struct dcp_fabric_policy *policy);
 bool dcp_fabric_fits(const struct dcp_fabric_pipeline *pipeline,

@@ -730,6 +730,51 @@ static void fabric_follow_arrival_test(struct kunit *test)
 				.dual_stream = true }));
 }
 
+/*
+ * A compositor gives a new display the lowest free CRTC its connector allows.
+ * With the held-back hybrid bound after the Type-C-only pipeline, as
+ * apple_drv does, that is the pipeline the route is given, whichever of the
+ * two are taken.
+ */
+static void fabric_bind_order_test(struct kunit *test)
+{
+	struct fabric_fixture f;
+	unsigned int taken, r;
+
+	fabric_init(&f, false);
+	KUNIT_EXPECT_TRUE(test, dcp_fabric_holds_fixed(&f.pipeline[0], &f.policy));
+	KUNIT_EXPECT_FALSE(test, dcp_fabric_holds_fixed(&f.pipeline[1], &f.policy));
+
+	f.pipeline[1].crtc_index = 1;
+	f.pipeline[0].crtc_index = 2;
+	for (taken = 0; taken < BIT(2); taken++) {
+		struct dcp_fabric_route *lowest = NULL;
+
+		for (r = 0; r < 2; r++) {
+			f.pipeline[r].owned = taken & BIT(r);
+			if (!f.pipeline[r].owned &&
+			    (!lowest ||
+			     f.pipeline[r].crtc_index < lowest->pipeline->crtc_index))
+				lowest = &f.route[0][r];
+		}
+		KUNIT_EXPECT_PTR_EQ(test,
+				    dcp_fabric_free_route(&f.port[0], &f.policy),
+				    lowest);
+	}
+	/* a port that last had the hybrid comes back to the lower CRTC */
+	f.pipeline[0].owned = false;
+	f.pipeline[1].owned = false;
+	f.port[0].preferred = &f.route[0][0];
+	KUNIT_EXPECT_PTR_EQ(test, dcp_fabric_free_route(&f.port[0], &f.policy),
+			    &f.route[0][1]);
+
+	/* Nothing is held back where routes follow, or with dual-stream docks. */
+	f.policy.follow = true;
+	KUNIT_EXPECT_FALSE(test, dcp_fabric_holds_fixed(&f.pipeline[0], &f.policy));
+	fabric_init(&f, true);
+	KUNIT_EXPECT_FALSE(test, dcp_fabric_holds_fixed(&f.pipeline[0], &f.policy));
+}
+
 static void fabric_follow_recent_fixed(struct kunit *test)
 {
 	struct fabric_fixture f;
@@ -2372,6 +2417,7 @@ static struct kunit_case fabric_tests[] = {
 	KUNIT_CASE(fabric_unbound_and_mask_test),
 	KUNIT_CASE(fabric_follow_test),
 	KUNIT_CASE(fabric_follow_arrival_test),
+	KUNIT_CASE(fabric_bind_order_test),
 	KUNIT_CASE(fabric_follow_recent_fixed),
 	KUNIT_CASE(fabric_follow_effect_swap),
 	KUNIT_CASE(fabric_follow_effect_oom),
